@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title>MNP Management System</title>
+    <meta name="description" content="MNP Management System — Mobile Number Portability Operations for Botad District, Gujarat." />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:title" content="MNP Management System" />
+    <meta property="og:description" content="MNP Management System — Mobile Number Portability Operations for Botad District, Gujarat." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MNP Management System" />
+    <meta name="twitter:description" content="MNP Management System — Mobile Number Portability Operations for Botad District, Gujarat." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="/assets/index-NUr1lxxw.js?v=2"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-SHhttL_l.css?v=2">
+
+    <!-- ── GPS Patch v2 ────────────────────────────────────────────────────
+         Fixes: short timeout, no retry, missing permission-state logging.
+         Runs synchronously so the patch is in place before the React app
+         module executes (ES modules are always deferred).
+    ──────────────────────────────────────────────────────────────────────── -->
+    <script>
+      (function () {
+        'use strict';
+
+        if (!navigator.geolocation) {
+          console.warn('[GPS Patch] geolocation API not available — skipping patch.');
+          return;
+        }
+
+        var _origGetCurrentPosition =
+          navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+
+        /**
+         * Patched getCurrentPosition:
+         *   - Forces enableHighAccuracy:true, timeout:30 s, maximumAge:0
+         *   - Retries up to 3× on timeout (code 3) or position-unavailable (code 2)
+         *   - Logs permission state and every GPS event for debugging
+         */
+        navigator.geolocation.getCurrentPosition = function (success, error, options) {
+          var MAX_RETRIES = 3;
+          var attempt = 0;
+
+          // Always use high-accuracy settings; override whatever the app passed
+          var opts = Object.assign({}, options, {
+            enableHighAccuracy: true,
+            timeout: 30000,
+            maximumAge: 0
+          });
+
+          // ── Permission state check ──────────────────────────────────────
+          if (navigator.permissions) {
+            navigator.permissions
+              .query({ name: 'geolocation' })
+              .then(function (result) {
+                console.log('[GPS] Permission state:', result.state);
+                if (result.state === 'denied') {
+                  console.error('[GPS] Permission is DENIED — user must enable it in browser settings.');
+                }
+                result.onchange = function () {
+                  console.log('[GPS] Permission changed to:', result.state);
+                };
+              })
+              .catch(function (e) {
+                console.warn('[GPS] permissions API unavailable:', e);
+              });
+          } else {
+            console.log('[GPS] navigator.permissions API not available (older browser).');
+          }
+
+          // ── Secure context check ────────────────────────────────────────
+          if (window.isSecureContext === false) {
+            console.error('[GPS] Page is NOT in a secure context (HTTPS required for geolocation on mobile Chrome).');
+          }
+
+          // ── Retry loop ──────────────────────────────────────────────────
+          function tryGetPosition() {
+            attempt++;
+            console.log('[GPS] Attempt ' + attempt + '/' + MAX_RETRIES, opts);
+
+            _origGetCurrentPosition(
+              // ── Success ────────────────────────────────────────────────
+              function (position) {
+                var coords = position.coords;
+                console.log('[GPS] Success on attempt ' + attempt + ':', {
+                  latitude:  coords.latitude,
+                  longitude: coords.longitude,
+                  accuracy:  Math.round(coords.accuracy) + ' m',
+                  altitude:  coords.altitude,
+                  timestamp: new Date(position.timestamp).toISOString()
+                });
+                success(position);
+              },
+
+              // ── Error ──────────────────────────────────────────────────
+              function (err) {
+                var codeMap = { 1: 'PERMISSION_DENIED', 2: 'POSITION_UNAVAILABLE', 3: 'TIMEOUT' };
+                console.error(
+                  '[GPS] Error on attempt ' + attempt + ': ' +
+                  (codeMap[err.code] || 'UNKNOWN') + ' (code=' + err.code + ')',
+                  err.message
+                );
+
+                // Retry only on recoverable errors (timeout / unavailable)
+                if (attempt < MAX_RETRIES && (err.code === 3 || err.code === 2)) {
+                  console.log('[GPS] Retrying in 1 s… (' + attempt + '/' + MAX_RETRIES + ' used)');
+                  setTimeout(tryGetPosition, 1000);
+                } else {
+                  console.log('[GPS] All ' + MAX_RETRIES + ' attempts exhausted. Reporting error to app.');
+                  if (typeof error === 'function') error(err);
+                }
+              },
+
+              opts
+            );
+          }
+
+          tryGetPosition();
+        };
+
+        console.log('[GPS Patch] v2 active — retries=3, timeout=30 s, highAccuracy=true');
+      })();
+    </script>
+
+    <!-- Admin logout overlay — injected so we can add a logout button without modifying the built SPA -->
+    <style>
+      #admin-logout-overlay {
+        position: fixed;
+        top: 12px;
+        right: 16px;
+        z-index: 99999;
+        display: none;
+      }
+      #admin-logout-btn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: linear-gradient(135deg, #1e3a5f, #2563eb);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        font-family: 'Inter', sans-serif;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(0,0,0,.20);
+        transition: opacity .15s;
+      }
+      #admin-logout-btn:hover { opacity: .88; }
+    </style>
+    <script>
+      (function () {
+        const SESSION_KEY = "mnp_admin_session";
+
+        function showLogout() {
+          const overlay = document.getElementById("admin-logout-overlay");
+          if (overlay) overlay.style.display = "block";
+        }
+
+        function doLogout() {
+          localStorage.removeItem(SESSION_KEY);
+          window.location.replace("/admin-login");
+        }
+
+        // Wait for DOM ready
+        document.addEventListener("DOMContentLoaded", function () {
+          try {
+            const raw = localStorage.getItem(SESSION_KEY);
+            if (raw) {
+              const s = JSON.parse(raw);
+              if (s?.user?.role === "admin") showLogout();
+            }
+          } catch {}
+        });
+
+        // Also watch for storage changes (login from another tab, etc.)
+        window.addEventListener("storage", function (e) {
+          if (e.key === SESSION_KEY) {
+            try {
+              const s = e.newValue ? JSON.parse(e.newValue) : null;
+              const overlay = document.getElementById("admin-logout-overlay");
+              if (overlay) overlay.style.display = s?.user?.role === "admin" ? "block" : "none";
+            } catch {}
+          }
+        });
+
+        // Expose logout globally so the SPA's own logout button can also use it
+        window.__mnpAdminLogout = function () {
+          localStorage.removeItem(SESSION_KEY);
+          window.location.replace("/admin-login");
+        };
+
+        // ── Intercept React Router navigation to /admin/login ──────────────
+        // The pre-built SPA routes to /admin/login for admin login. We catch
+        // both hard navigation and client-side pushState to redirect to our
+        // new email OTP page before the old form ever renders.
+        function checkAdminLoginRoute() {
+          const p = window.location.pathname;
+          if (p === "/admin/login" || p === "/admin/login/") {
+            window.location.replace("/admin-login");
+          }
+        }
+
+        // Run immediately on script parse (catches hard navigation)
+        checkAdminLoginRoute();
+
+        // Patch history API to catch React Router client-side navigation
+        const _push = window.history.pushState.bind(window.history);
+        const _replace = window.history.replaceState.bind(window.history);
+        window.history.pushState = function () {
+          _push.apply(window.history, arguments);
+          checkAdminLoginRoute();
+        };
+        window.history.replaceState = function () {
+          _replace.apply(window.history, arguments);
+          checkAdminLoginRoute();
+        };
+        window.addEventListener("popstate", checkAdminLoginRoute);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- Floating admin logout button (visible only when admin is logged in) -->
+    <div id="admin-logout-overlay">
+      <button id="admin-logout-btn" onclick="window.__mnpAdminLogout()">
+        🔓 Logout Admin
+      </button>
+    </div>
+  </body>
+</html>
